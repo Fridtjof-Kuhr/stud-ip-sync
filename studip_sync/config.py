@@ -6,8 +6,12 @@ import subprocess
 from studip_sync import get_config_file
 from studip_sync.arg_parser import ARGS
 from studip_sync.config_creator import ConfigCreator
-from studip_sync.constants import URL_BASEURL_DEFAULT, AUTHENTICATION_TYPE_DEFAULT, \
-    AUTHENTICATION_TYPE_DATA_DEFAULT, AUTHENTICATION_TYPES
+from studip_sync.constants import (
+    URL_BASEURL_DEFAULT,
+    AUTHENTICATION_TYPE_DEFAULT,
+    AUTHENTICATION_TYPE_DATA_DEFAULT,
+    AUTHENTICATION_TYPES,
+)
 from studip_sync.helpers import JSONConfig, ConfigError
 
 
@@ -29,7 +33,8 @@ class Config(JSONConfig):
         if not self.files_destination and not self.media_destination:
             raise ConfigError(
                 "Both target directories are missing. You can specify the target directories "
-                "via the commandline or the JSON config file!")
+                "via the commandline or the JSON config file!"
+            )
 
         if not self.username:
             raise ConfigError("Username is missing")
@@ -111,8 +116,11 @@ class Config(JSONConfig):
         if self._password:
             return self._password
 
-        self._password = self.user_property(
-            "password") or self._get_password_command() or getpass.getpass()
+        self._password = (
+            self.user_property("password")
+            or self._get_password_command()
+            or getpass.getpass()
+        )
         return self._password
 
     @property

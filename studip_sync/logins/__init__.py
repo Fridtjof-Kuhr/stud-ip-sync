@@ -1,5 +1,3 @@
-
-
 class LoginError(Exception):
     pass
 

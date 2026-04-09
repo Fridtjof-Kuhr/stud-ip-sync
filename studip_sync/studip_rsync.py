@@ -10,8 +10,12 @@ from studip_sync.arg_parser import ARGS
 from studip_sync.config import CONFIG
 from studip_sync.logins import LoginError
 from studip_sync.plugins.plugins import PLUGINS
-from studip_sync.session import Session, DownloadError, MissingFeatureError, \
-    MissingPermissionFolderError
+from studip_sync.session import (
+    Session,
+    DownloadError,
+    MissingFeatureError,
+    MissingPermissionFolderError,
+)
 from studip_sync.parsers import ParserError
 
 
@@ -34,8 +38,12 @@ class StudIPRSync(object):
         with Session(base_url=CONFIG.base_url, plugins=PLUGINS) as session:
             print("Logging in...")
             try:
-                session.login(CONFIG.auth_type, CONFIG.auth_type_data, CONFIG.username,
-                              CONFIG.password)
+                session.login(
+                    CONFIG.auth_type,
+                    CONFIG.auth_type_data,
+                    CONFIG.username,
+                    CONFIG.password,
+                )
             except (LoginError, ParserError) as e:
                 print("Login failed!")
                 print(e)
@@ -54,18 +62,33 @@ class StudIPRSync(object):
                 print("Syncing only the most recent semester!")
 
             status_code = 0
+            COURSE_FILTER = ARGS.filter
             for i in range(0, len(courses)):
                 course = courses[i]
                 print("{}) {}: {}".format(i + 1, course["semester"], course["save_as"]))
+
+                if COURSE_FILTER and not any(
+                    f.lower() in course["save_as"].lower() for f in COURSE_FILTER
+                ):
+                    print("\tSkipping (not in filter)...")
+                    continue
 
                 course_save_as = get_course_save_as(course)
 
                 if self.files_destination_dir:
                     try:
-                        files_root_dir = os.path.join(self.files_destination_dir, course_save_as)
+                        files_root_dir = os.path.join(
+                            self.files_destination_dir, course_save_as
+                        )
 
-                        CourseRSync(session, self.workdir, files_root_dir, course,
-                                    sync_fully, use_api).download()
+                        CourseRSync(
+                            session,
+                            self.workdir,
+                            files_root_dir,
+                            course,
+                            sync_fully,
+                            use_api,
+                        ).download()
                     except MissingFeatureError:
                         # Ignore if there are no files
                         pass
@@ -78,11 +101,13 @@ class StudIPRSync(object):
                     try:
                         print("\tSyncing media files...")
 
-                        media_root_dir = os.path.join(self.media_destination_dir,
-                                                      course_save_as)
+                        media_root_dir = os.path.join(
+                            self.media_destination_dir, course_save_as
+                        )
 
-                        session.download_media(course["course_id"], media_root_dir,
-                                               course["save_as"])
+                        session.download_media(
+                            course["course_id"], media_root_dir, course["save_as"]
+                        )
                     except MissingFeatureError:
                         # Ignore if there is no media
                         pass
@@ -120,30 +145,49 @@ def check_and_cleanup_form_data(form_data_files, form_data_folders, use_api):
     for form_data in form_data_files:
         try:
             if "id" not in form_data:
-                log("Skipped file that can't be downloaded: {}".format(form_data["name"]))
+                log(
+                    "Skipped file that can't be downloaded: {}".format(
+                        form_data["name"]
+                    )
+                )
                 continue
-                
+
             form_id = form_data["id"]
-            
+
             if not all(c in string.hexdigits for c in form_id):
                 raise ParserError("id is not hexadecimal")
 
             # TODO: support links by saving them as .url files
-            if "size" not in form_data or form_data["size"] is None or ("storage" in form_data and form_data["storage"] == "url") or ("icon" in form_data and form_data["icon"] == "link-extern"):
+            if (
+                "size" not in form_data
+                or form_data["size"] is None
+                or ("storage" in form_data and form_data["storage"] == "url")
+                or ("icon" in form_data and form_data["icon"] == "link-extern")
+            ):
                 if ARGS.v:
                     print("[Debug] " + str(form_data))
                 log("Found unsupported file: {}".format(form_data["name"]))
                 continue
 
-            if use_api and "is_downloadable" in form_data and not form_data["is_downloadable"]:
-                log("Skipped file that can't be downloaded: {}".format(form_data["name"]))
+            if (
+                use_api
+                and "is_downloadable" in form_data
+                and not form_data["is_downloadable"]
+            ):
+                log(
+                    "Skipped file that can't be downloaded: {}".format(
+                        form_data["name"]
+                    )
+                )
                 continue
 
             new_file_data = {
-                "name": unicodedata.normalize(UNICODE_NORMALIZE_MODE, form_data["name"]).replace("/", "--"),
+                "name": unicodedata.normalize(
+                    UNICODE_NORMALIZE_MODE, form_data["name"]
+                ).replace("/", "--"),
                 "id": form_id,
                 "size": int(form_data["size"]),
-                "chdate": int(form_data["chdate"])
+                "chdate": int(form_data["chdate"]),
             }
 
             if not use_api:
@@ -164,10 +208,14 @@ def check_and_cleanup_form_data(form_data_files, form_data_folders, use_api):
             if not all(c in string.hexdigits for c in form_id):
                 raise ValueError("id is not hexadecimal")
 
-            form_data_folders_new.append({
-                "name": unicodedata.normalize(UNICODE_NORMALIZE_MODE, form_data["name"]).replace("/", "--"),
-                "id": form_id
-            })
+            form_data_folders_new.append(
+                {
+                    "name": unicodedata.normalize(
+                        UNICODE_NORMALIZE_MODE, form_data["name"]
+                    ).replace("/", "--"),
+                    "id": form_id,
+                }
+            )
         except Exception as e:
             print(form_data)
             raise ParserError("Folder attributes are invalid: {}".format(e))
@@ -186,7 +234,6 @@ def is_file_new(file, file_path):
     if not file["size"]:
         # If there is no size, skip this file, since it cant be downloaded
         return False
-
 
     if not os.path.exists(file_path):
         log("File changed: new: {}".format(file_path))
@@ -246,17 +293,23 @@ class CourseRSync:
     def download_recursive(self, folder_id=None, folder_path_relative=""):
         try:
             if self.use_api:
-                form_data_files, form_data_folders = self.session.get_files_index_from_api(self.course_id,
-                                                                              folder_id)
+                form_data_files, form_data_folders = (
+                    self.session.get_files_index_from_api(self.course_id, folder_id)
+                )
             else:
-                form_data_files, form_data_folders = self.session.get_files_index(self.course_id,
-                                                                              folder_id)
+                form_data_files, form_data_folders = self.session.get_files_index(
+                    self.course_id, folder_id
+                )
         except MissingPermissionFolderError:
-            log("Couldn't view the following folder because of missing permissions: " + folder_path_relative)
+            log(
+                "Couldn't view the following folder because of missing permissions: "
+                + folder_path_relative
+            )
             return
 
-        form_data_files, form_data_folders = check_and_cleanup_form_data(form_data_files,
-                                                                         form_data_folders, self.use_api)
+        form_data_files, form_data_folders = check_and_cleanup_form_data(
+            form_data_files, form_data_folders, self.use_api
+        )
 
         for file_data in form_data_files:
             folder_absolute = os.path.join(self.root_folder, folder_path_relative)
@@ -276,28 +329,39 @@ class CourseRSync:
                 if target_file_size != file_size:
                     if ARGS.v:
                         print("[Debug] " + str(form_data_files))
-                    raise DownloadError("File size didn't match expected file size: " + file_path)
+                    raise DownloadError(
+                        "File size didn't match expected file size: " + file_path
+                    )
 
                 file_path_base, file_path_name = os.path.split(file_path)
                 if os.path.exists(file_path):
                     timestr = datetime.strftime(datetime.now(), "%Y-%m-%d_%H+%M+%S")
                     suffix = "_" + timestr + ".old"
-                    new_file_path = os.path.join(file_path_base, file_path_name + suffix)
+                    new_file_path = os.path.join(
+                        file_path_base, file_path_name + suffix
+                    )
                     os.rename(file_path, new_file_path)
                 else:
                     os.makedirs(file_path_base, exist_ok=True)
 
                 if os.path.exists(file_path):
-                    raise DownloadError("File exists already, even after moving it away: " +
-                                        file_path)
+                    raise DownloadError(
+                        "File exists already, even after moving it away: " + file_path
+                    )
 
                 shutil.copyfile(target_file, file_path)
 
-                self.session.plugins.hook("hook_file_download_successful", file_data["name"],
-                                          self.course_save_as, file_path)
+                self.session.plugins.hook(
+                    "hook_file_download_successful",
+                    file_data["name"],
+                    self.course_save_as,
+                    file_path,
+                )
 
         for folder_data in form_data_folders:
-            new_folder_path_relative = os.path.join(folder_path_relative, folder_data["name"])
+            new_folder_path_relative = os.path.join(
+                folder_path_relative, folder_data["name"]
+            )
 
             # self.log("Accessing folder: " + folder_data["id"] + ": " + folder_data["name"])
             self.download_recursive(folder_data["id"], new_folder_path_relative)

@@ -57,7 +57,11 @@ def get_url_and_auth_type():
     selected_preset = choose_preset()
 
     if selected_preset is not None:
-        return selected_preset.base_url, selected_preset.auth_type, selected_preset.auth_data
+        return (
+            selected_preset.base_url,
+            selected_preset.auth_type,
+            selected_preset.auth_data,
+        )
 
     # Otherwise ask for them interactively
     base_url = input("URL of StudIP: ")
@@ -91,15 +95,14 @@ class ConfigCreator(object):
         print("Logging in...")
         self._session.login(auth_key, auth_data, username, password)
 
-        save_password = input("Save password (in clear text)? [y/N]: ").lower() in ("y", "yes")
+        save_password = input("Save password (in clear text)? [y/N]: ").lower() in (
+            "y",
+            "yes",
+        )
         files_destination = input("Sync files to directory (leave empty to disable): ")
         media_destination = input("Sync media to directory (leave empty to disable): ")
 
-        config = {
-            "user": {
-                "login": username
-            }
-        }
+        config = {"user": {"login": username}}
 
         if base_url:
             config["base_url"] = base_url

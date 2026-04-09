@@ -7,6 +7,7 @@ import subprocess
 import time
 from datetime import datetime
 
+from studip_sync.arg_parser import ARGS
 from studip_sync.config import CONFIG
 from studip_sync.logins import LoginError
 from studip_sync.plugins.plugins import PLUGINS
@@ -44,8 +45,12 @@ class StudipSync(object):
         with Session(base_url=CONFIG.base_url, plugins=PLUGINS) as session:
             print("Logging in...")
             try:
-                session.login(CONFIG.auth_type, CONFIG.auth_type_data, CONFIG.username,
-                              CONFIG.password)
+                session.login(
+                    CONFIG.auth_type,
+                    CONFIG.auth_type_data,
+                    CONFIG.username,
+                    CONFIG.password,
+                )
             except (LoginError, ParserError) as e:
                 print("Login failed!")
                 print(e)
@@ -64,16 +69,28 @@ class StudipSync(object):
                 print("Syncing only the most recent semester!")
 
             status_code = 0
+            COURSE_FILTER = ARGS.filter
             for i in range(0, len(courses)):
                 course = courses[i]
-                print("{}) {}: {}".format(i+1, course["semester"], course["save_as"]))
+                print("{}) {}: {}".format(i + 1, course["semester"], course["save_as"]))
+                # Kurs-Filter: nur bestimmte Kurse synchen
 
+                if COURSE_FILTER and not any(
+                    f.lower() in course["save_as"].lower() for f in COURSE_FILTER
+                ):
+                    print("\tSkipping (not in filter)...")
+                    continue
                 if self.files_destination_dir:
                     try:
-                        if sync_fully or session.check_course_new_files(course["course_id"], CONFIG.last_sync):
+                        if sync_fully or session.check_course_new_files(
+                            course["course_id"], CONFIG.last_sync
+                        ):
                             print("\tDownloading files...")
                             zip_location = session.download(
-                                course["course_id"], self.download_dir, course.get("sync_only"))
+                                course["course_id"],
+                                self.download_dir,
+                                course.get("sync_only"),
+                            )
                             extractor.extract(zip_location, course["save_as"])
                         else:
                             print("\tSkipping this course...")
@@ -91,9 +108,13 @@ class StudipSync(object):
                     try:
                         print("\tSyncing media files...")
 
-                        media_course_dir = os.path.join(self.media_destination_dir, course["save_as"])
+                        media_course_dir = os.path.join(
+                            self.media_destination_dir, course["save_as"]
+                        )
 
-                        session.download_media(course["course_id"], media_course_dir, course["save_as"])
+                        session.download_media(
+                            course["course_id"], media_course_dir, course["save_as"]
+                        )
                     except MissingFeatureError:
                         # Ignore if there is no media
                         pass
@@ -135,8 +156,18 @@ class RsyncWrapper(object):
         self.suffix = "_" + timestr + ".old"
 
     def sync(self, source, destination):
-        subprocess.call(["rsync", "--recursive", "--checksum", "--backup", "-v",
-                         "--suffix=" + self.suffix, source, destination])
+        subprocess.call(
+            [
+                "rsync",
+                "--recursive",
+                "--checksum",
+                "--backup",
+                "-v",
+                "--suffix=" + self.suffix,
+                source,
+                destination,
+            ]
+        )
 
 
 class Extractor(object):
