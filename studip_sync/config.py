@@ -56,12 +56,27 @@ class Config(JSONConfig):
         else:
             return 0
 
-    def update_last_sync(self, last_sync):
+    def last_sync_of(self, course_id):
+        """Time of the last sync that included this course."""
+        courses = (self.config or {}).get("last_sync_courses", {})
+        return max(self.last_sync, courses.get(course_id, 0))
+
+    def update_last_sync(self, last_sync, only_courses=None):
+        """Remember a successful sync.
+
+        If only some courses were synced (--filter, --recent), the time counts for these
+        only. Otherwise the next full run would skip files that were never downloaded.
+        """
         if not self.config:
             return
 
         new_config = self.config
-        new_config["last_sync"] = last_sync
+        if only_courses is None:
+            new_config["last_sync"] = last_sync
+            new_config.pop("last_sync_courses", None)
+        else:
+            courses = new_config.setdefault("last_sync_courses", {})
+            courses.update({course_id: last_sync for course_id in only_courses})
         ConfigCreator.replace_config(new_config)
 
     @property

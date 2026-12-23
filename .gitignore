@@ -118,3 +118,6 @@ prime/
 *.tar.bz2
 *.snap
 /.idea/
+
+# macOS
+.DS_Store

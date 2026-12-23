@@ -8,6 +8,7 @@ import string
 
 from studip_sync.arg_parser import ARGS
 from studip_sync.config import CONFIG
+from studip_sync.helpers import filter_courses
 from studip_sync.logins import LoginError
 from studip_sync.plugins.plugins import PLUGINS
 from studip_sync.session import (
@@ -34,6 +35,8 @@ class StudIPRSync(object):
 
     def sync(self, sync_fully=False, sync_recent=False, use_api=True):
         PLUGINS.hook("hook_start")
+        # Files changed while the sync is running belong to the next one
+        started = int(time.time())
 
         with Session(base_url=CONFIG.base_url, plugins=PLUGINS) as session:
             print("Logging in...")
@@ -62,16 +65,10 @@ class StudIPRSync(object):
                 print("Syncing only the most recent semester!")
 
             status_code = 0
-            COURSE_FILTER = ARGS.filter
+            courses = filter_courses(courses, ARGS.filter)
             for i in range(0, len(courses)):
                 course = courses[i]
                 print("{}) {}: {}".format(i + 1, course["semester"], course["save_as"]))
-
-                if COURSE_FILTER and not any(
-                    f.lower() in course["save_as"].lower() for f in COURSE_FILTER
-                ):
-                    print("\tSkipping (not in filter)...")
-                    continue
 
                 course_save_as = get_course_save_as(course)
 
@@ -123,7 +120,10 @@ class StudIPRSync(object):
                             status_code = 2
 
         if self.files_destination_dir and status_code == 0:
-            CONFIG.update_last_sync(int(time.time()))
+            partial = bool(ARGS.filter) or sync_recent
+            CONFIG.update_last_sync(
+                started, [c["course_id"] for c in courses] if partial else None
+            )
 
         return status_code
 
@@ -288,7 +288,9 @@ class CourseRSync:
         if sync_fully:
             return True
 
-        return self.session.check_course_new_files(self.course_id, CONFIG.last_sync)
+        return self.session.check_course_new_files(
+            self.course_id, CONFIG.last_sync_of(self.course_id)
+        )
 
     def download_recursive(self, folder_id=None, folder_path_relative=""):
         try:
