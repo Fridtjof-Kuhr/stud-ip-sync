@@ -1,5 +1,9 @@
 # studip-sync
 
+> Personal copy of [studip-sync/studip-sync](https://github.com/studip-sync/studip-sync) with one addition:
+> `--filter` syncs only selected courses. The installation commands below install the original without it; to use the
+> filter, clone this repository.
+
 [![studip-sync](https://snapcraft.io/studip-sync/badge.svg)](https://snapcraft.io/studip-sync)
 
 Download and synchronize files and media from Stud.IP -- the campus management platform deployed at several German universities.
@@ -84,6 +88,15 @@ To sync only the last semester and skip older courses, use the `--recent` flag. 
 ```shell
 ./studip_sync.py --recent
 ```
+
+### Only sync some courses
+
+`--filter` limits the sync to courses whose name contains one of the given words. Upper and lower case do not matter.
+```shell
+./studip_sync.py --filter "Machine Learning" Statistik
+```
+studip-sync remembers the time of the last sync per course, so a later run without the filter still downloads
+everything that is new in the other courses.
 
 ### Running studip-sync manually
 ```shell
